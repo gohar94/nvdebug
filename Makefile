@@ -1,4 +1,5 @@
 obj-m += nvdebug.o
+nvdebug-objs = runlist_procfs.o runlist.o nvdebug_entry.o
 
 # TODO: Avoid needing to distribute NVIDIA's headers (at least they're MIT...)
 #ccflags-y += -I$(PWD)/include
