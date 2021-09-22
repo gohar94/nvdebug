@@ -28,6 +28,7 @@ int __init nvdebug_init(void) {
 		printk(KERN_ERR "[nvdebug] Unable to initialize procfs entries!\n");
 		return -ENOMEM;
 	}
+	printk(KERN_INFO "[nvdebug] Module version "GIT_HASH" initialized\n");
 	return 0;
 }
 

@@ -1,5 +1,6 @@
 obj-m += nvdebug.o
 nvdebug-objs = runlist_procfs.o runlist.o nvdebug_entry.o
+KBUILD_CFLAGS += -DGIT_HASH=\"$(shell git --git-dir=$(PWD)/.git rev-parse --short HEAD)\"
 
 # TODO: Avoid needing to distribute NVIDIA's headers (at least they're MIT...)
 #ccflags-y += -I$(PWD)/include
