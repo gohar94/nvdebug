@@ -6,6 +6,7 @@
  * - Add sysfs trigger for a preemption
  */
 
+#include <linux/device.h>  // For struct device, bus_find_device*(), struct bus_type
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/proc_fs.h> // So we can set up entries in /proc
