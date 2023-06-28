@@ -267,14 +267,16 @@ static void __exit nvdebug_exit(void) {
 		char device_id[7];
 		snprintf(device_id, 7, "gpu%d", g_nvdebug_devices);
 		remove_proc_subtree(device_id, NULL);
-		// Free BAR mappings
+		// Free BAR mappings for PCIe devices
 		g = &g_nvdebug_state[g_nvdebug_devices];
-		if (g && g->regs)
-			pci_iounmap(g->pcid, g->regs);
-		if (g && g->bar2)
-			pci_iounmap(g->pcid, g->bar2);
-		// TEMP
-		free_irq(g->pcid->irq, g->pcid);
+		if (g && g->pcid) {
+			if (g && g->regs)
+				pci_iounmap(g->pcid, g->regs);
+			if (g && g->bar2)
+				pci_iounmap(g->pcid, g->bar2);
+			// TEMP
+			free_irq(g->pcid->irq, g->pcid);
+		}
 		printk(KERN_INFO "[nvdebug] Chip ID %x deinitialized.", g->chip_id);
 	}
 	printk(KERN_INFO "[nvdebug] Module exit complete.\n");
