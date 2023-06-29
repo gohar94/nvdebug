@@ -171,7 +171,7 @@ static int runlist_file_open(struct inode *inode, struct file *f) {
 	return seq_open(f, &runlist_file_seq_ops);
 }
 
-const struct file_operations runlist_file_ops = {
+struct file_operations runlist_file_ops = {
 	.open = runlist_file_open,
 	.read = seq_read,
 	.llseek = seq_lseek,
@@ -199,7 +199,7 @@ ssize_t preempt_tsg_file_write(struct file *f, const char __user *buffer,
 	return count;
 }
 
-const struct file_operations preempt_tsg_file_ops = {
+struct file_operations preempt_tsg_file_ops = {
 	.write = preempt_tsg_file_write,
 };
 
@@ -236,7 +236,7 @@ ssize_t disable_channel_file_write(struct file *f, const char __user *buffer,
 	return count;
 }
 
-const struct file_operations disable_channel_file_ops = {
+struct file_operations disable_channel_file_ops = {
 	.write = disable_channel_file_write,
 };
 
@@ -262,7 +262,7 @@ ssize_t enable_channel_file_write(struct file *f, const char __user *buffer,
 	return count;
 }
 
-const struct file_operations enable_channel_file_ops = {
+struct file_operations enable_channel_file_ops = {
 	.write = enable_channel_file_write,
 };
 
@@ -317,6 +317,6 @@ ssize_t switch_to_tsg_file_write(struct file *f, const char __user *buffer,
 	return count;
 }
 
-const struct file_operations switch_to_tsg_file_ops = {
+struct file_operations switch_to_tsg_file_ops = {
 	.write = switch_to_tsg_file_write,
 };

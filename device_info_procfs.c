@@ -22,7 +22,7 @@ static ssize_t nvdebug_reg32_read(struct file *f, char __user *buf, size_t size,
 	*off += chars_written;
 	return chars_written;
 }
-const struct file_operations nvdebug_read_reg32_file_ops = {
+struct file_operations nvdebug_read_reg32_file_ops = {
 	.read = nvdebug_reg32_read,
 };
 
@@ -118,7 +118,7 @@ static int device_info_file_open(struct inode *inode, struct file *f) {
 	return seq_open(f, &device_info_file_seq_ops);
 }
 
-const struct file_operations device_info_file_ops = {
+struct file_operations device_info_file_ops = {
 	.open = device_info_file_open,
 	.read = seq_read,
 	.llseek = seq_lseek,
