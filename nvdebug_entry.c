@@ -35,7 +35,7 @@ unsigned int g_nvdebug_devices = 0;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,6,0)
 // This rewrites the struct to the proc_ops layout on newer kernels
 const struct proc_ops* compat_ops(const struct file_operations* ops) {
-	struct proc_ops new_ops;
+	struct proc_ops new_ops = {};
 	new_ops.proc_open = ops->open;
 	new_ops.proc_read = ops->read;
 	new_ops.proc_write = ops->write;

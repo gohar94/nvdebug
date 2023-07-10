@@ -24,6 +24,7 @@ static ssize_t nvdebug_reg32_read(struct file *f, char __user *buf, size_t size,
 }
 struct file_operations nvdebug_read_reg32_file_ops = {
 	.read = nvdebug_reg32_read,
+	.llseek = default_llseek,
 };
 
 //// ==v== PTOP_DEVICE_INFO ==v== ////
