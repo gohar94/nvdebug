@@ -5,6 +5,7 @@ KBUILD_CFLAGS += -DGIT_HASH=\"$(shell git --git-dir=$(PWD)/.git rev-parse --shor
 
 # TODO: Avoid needing to distribute NVIDIA's headers (at least they're MIT...)
 ccflags-y += -I$(PWD)/include
+ccflags-y += -std=gnu99
 #ccflags-y += -I/playpen/Linux_for_Tegra/source/public/kernel/nvgpu/drivers/gpu/nvgpu/include
 #ccflags-y += -I/playpen/Linux_for_Tegra/source/public/kernel/nvgpu/drivers/gpu/nvgpu
 #ccflags-y += -I/playpen/Linux_for_Tegra/source/public/kernel/nvgpu/include

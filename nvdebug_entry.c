@@ -150,7 +150,7 @@ int create_runlist_files_previous(int device_id, struct proc_dir_entry *dir) {
 	// Figure out how many runlists there are by checking the device info
 	// registers. Runlists are always numbered sequentially, so we just have
 	// to find the highest-valued one and add 1 to get the number of runlists.
-	for (i = 0; i < NV_PTOP_DEVICE_INFO__SIZE_1; i++) {
+	for (i = 0; i < NV_PTOP_DEVICE_INFO__SIZE_1_PREVIOUS; i++) {
 		info.raw = nvdebug_readl(&g_nvdebug_state[device_id], NV_PTOP_DEVICE_INFO_PREVIOUS(i));
 		if (info.info_type != INFO_TYPE_ENUM || !info.runlist_is_valid)
 			continue;
@@ -180,7 +180,7 @@ int create_runlist_files_ampere(int device_id, struct proc_dir_entry *dir) {
         // Figure out how many runlists there are by checking the device info
         // registers. Runlists are always numbered sequentially, so we just have
         // to find the highest-valued one and add 1 to get the number of runlists.
-	for (i = 0; i < (nvdebug_readl(&g_nvdebug_state[device_id], 0x0224fc) >> 20); i++) {
+	for (i = 0; i < NV_PTOP_DEVICE_INFO__SIZE_1_AMPERE(&g_nvdebug_state[device_id]); i++) {
                 info.raw = nvdebug_readl(&g_nvdebug_state[device_id], NV_PTOP_DEVICE_INFO_AMPERE(i));
                 if (info.runlist_enum_ampere > max_rl_id)
                         max_rl_id = info.runlist_enum;

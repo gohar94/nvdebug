@@ -37,7 +37,7 @@ static void* device_info_file_seq_start_previous(struct seq_file *s, loff_t *pos
 	if (*pos == 0)
 		idx = 0;
 	// Number of possible info entries is fixed, and list is sparse
-	if (idx >= NV_PTOP_DEVICE_INFO__SIZE_1)
+	if (idx >= NV_PTOP_DEVICE_INFO__SIZE_1_PREVIOUS)
 		return NULL;
 	return &idx;
 }
@@ -49,7 +49,7 @@ static void* device_info_file_seq_start_ampere(struct seq_file *s, loff_t *pos) 
                 idx = 0;
         struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
         // Number of possible info entries is fixed, and list is sparse
-        if (idx >= (nvdebug_readl(g, 0x0224fc) >> 20))
+        if (idx >= NV_PTOP_DEVICE_INFO__SIZE_1_AMPERE(g))
                 return NULL;
         return &idx;
 }
@@ -60,7 +60,7 @@ static void* device_info_file_seq_next_previous(struct seq_file *s, void *idx,
 				       loff_t *pos) {
 	(*pos)++; // Required by seq interface
 	// Number of possible info entries is fixed, and list is sparse
-	if ((*(int*)idx)++ >= NV_PTOP_DEVICE_INFO__SIZE_1)
+	if ((*(int*)idx)++ >= NV_PTOP_DEVICE_INFO__SIZE_1_PREVIOUS)
 		return NULL;
 	return idx;
 }
@@ -72,38 +72,11 @@ static void* device_info_file_seq_next_ampere(struct seq_file *s, void *idx,
         (*pos)++; // Required by seq interface
         // Number of possible info entries is fixed, and list is sparse
         struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
-        if ((*(int*)idx)++ >= (nvdebug_readl(g, 0x0224fc) >> 20))
+        if ((*(int*)idx)++ >= NV_PTOP_DEVICE_INFO__SIZE_1_AMPERE(g))
                     return NULL;
         return idx;
 }
-/*
-// Steps to next record on Ampere GPUs. Returns new value of `idx`.
-static void* device_info_file_seq_next_ampere(struct seq_file *s, void *idx,
-                                       loff_t *pos) {
-        (*pos)++; // Required by seq interface
-        // Number of possible info entries is fixed, and list is sparse
-        while(1) {
-            struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
-            if ((*(int*)idx)++ >= (nvdebug_readl(g, 0x0224fc) >> 20))
-                    return NULL;
-            ptop_device_info_t curr_info;
-            curr_info.raw = nvdebug_readl(g, NV_PTOP_DEVICE_INFO_AMPERE(*(int*)idx));
-	    if(!curr_info.raw && !*info_type) continue;
-	    (*info_type)++;
-	    break;
-        }
-	while(1) {
-	    struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
-            if ((*(int*)idx)++ >= (nvdebug_readl(g, 0x0224fc) >> 20))
-                    return NULL;
-            ptop_device_info_t curr_info;
-            curr_info.raw = nvdebug_readl(g, NV_PTOP_DEVICE_INFO_AMPERE(*(int*)idx));
-	    if(curr_info.raw & 0x80000000) continue;
-	    break;
-	}
-        return idx;
-}
-*/
+
 // Print info at index *idx. Returns non-zero on error.
 static int device_info_file_seq_show_previous(struct seq_file *s, void *idx) {
 	ptop_device_info_t curr_info;
@@ -162,11 +135,21 @@ static int device_info_file_seq_show_ampere(struct seq_file *s, void *idx) {
         // Check for read errors
         if (curr_info.raw == -1)
                 return -EIO;
+	// The info_type field is not available in the Ampere device_info data, so it must be inferred
         int info_type = -1;
 	if(curr_info.raw) {
-		if(*(int*)idx < 1 || !nvdebug_readl(g, NV_PTOP_DEVICE_INFO_AMPERE(*(int*)idx) - 1)) info_type = 0;
-                if(*(int*)idx < 2 || !nvdebug_readl(g, NV_PTOP_DEVICE_INFO_AMPERE(*(int*)idx) - 2)) info_type = 1;
-                if(*(int*)idx < 3 || !nvdebug_readl(g, NV_PTOP_DEVICE_INFO_AMPERE(*(int*)idx) - 3)) info_type = 2;
+		for(int i = 0; i < NV_PTOP_DEVICE_INFO_TYPE_COUNT; i++) {
+			if(*(int*)idx == i) {
+				info_type = i;
+				break;
+			}
+			ptop_device_info_t prev_info;
+			prev_info.raw = nvdebug_readl(g, NV_PTOP_DEVICE_INFO_AMPERE(*(int*)idx - i - 1));
+			if(!prev_info.raw || !prev_info.has_next_entry_ampere) {
+				info_type = i;
+				break;
+			}
+		}
 	}
         // Parse and print the data
         switch(info_type) {
