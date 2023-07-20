@@ -198,7 +198,6 @@ uint64_t search_v1_page_directory(struct nvdebug_state *g,
 			// If we find a matching PTE, return its virtual address
 			if ((uint64_t)pte.addr << 12 == addr_to_find)
 				return i << NV_MMU_PT_V1_LSB[0] | j << NV_MMU_PT_V1_LSB[1];
-			
 		}
 	} while (++i < NV_MMU_PT_V1_SZ[0]);
 	return 0;

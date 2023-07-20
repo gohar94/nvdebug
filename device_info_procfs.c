@@ -57,7 +57,7 @@ static void* device_info_file_seq_next(struct seq_file *s, void *idx,
 static int device_info_file_seq_show(struct seq_file *s, void *idx) {
 	ptop_device_info_t curr_info;
 	struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
-	
+
 	curr_info.raw = nvdebug_readl(g, NV_PTOP_DEVICE_INFO(*(int*)idx));
 	// Check for read errors
 	if (curr_info.raw == -1)

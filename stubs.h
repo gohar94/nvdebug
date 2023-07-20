@@ -77,4 +77,3 @@ static struct pci_dev *pci_get_dev_by_id(const struct pci_device_id *id,
 	pci_dev_put(from);
 	return pdev;
 }
- 
