@@ -567,25 +567,29 @@ static const char* const ENGINE_TYPES_NAMES[ENGINE_TYPES_LEN] = {
 #define NV_PTOP_DEVICE_INFO_TYPE_COUNT 3
 typedef union {
 	struct {
-		uint32_t fault_id_ampere:7;
-		uint32_t padding0_ampere:9;
-		uint32_t inst_id_ampere:4;
-		uint32_t padding1_ampere:4;
-		enum ENGINE_TYPES engine_type_ampere:7;
-		bool has_next_entry_ampere:1;
+		uint32_t fault_id:7;
+		uint32_t padding0:9;
+		uint32_t inst_id:4;
+		uint32_t padding1:4;
+		enum ENGINE_TYPES engine_type:7;
+		bool has_next_entry:1;
 	} __attribute__((packed));
 	struct {
-		uint32_t reset_enum_ampere:5;
-		uint32_t padding2_ampere:7;
-		uint32_t pri_base_ampere:12;
-		uint32_t padding3_ampere:8;
+		uint32_t reset_enum:5;
+		uint32_t padding2:7;
+		uint32_t pri_base:12;
+		uint32_t padding3:8;
 	} __attribute__((packed));
 	struct {
-		uint32_t engine_enum_ampere:2;
-		uint32_t padding4_ampere:4;
-		uint32_t runlist_enum_ampere:14;
-		uint32_t padding5_ampere:12;
+		uint32_t engine_enum:2;
+		uint32_t padding4:8;
+		uint32_t runlist_enum:14;
+		uint32_t padding5:8;
 	} __attribute__((packed));
+	uint32_t raw;
+} ptop_device_info_ampere_t;
+
+typedef union {
 	// DATA type fields
 	struct {
 		enum DEVICE_INFO_TYPE info_type:2;
@@ -622,7 +626,7 @@ typedef union {
 		 uint32_t padding9:1;
 	} __attribute__((packed));
 	uint32_t raw;
-} ptop_device_info_t;
+} ptop_device_info_previous_t;
 
 #define NV_PTOP_SCAL_NUM_GPCS 0x00022430
 #define NV_PTOP_SCAL_NUM_TPC_PER_GPC 0x00022434

@@ -142,7 +142,7 @@ int probe_and_cache_device(void) {
 
 // Create files `/proc/gpu#/runlist#`, world readable
 int create_runlist_files_previous(int device_id, struct proc_dir_entry *dir) {
-	ptop_device_info_t info;
+	ptop_device_info_previous_t info;
 	struct proc_dir_entry *rl_entry;
 	int i, rl_id;
 	char runlist_name[12];
@@ -172,7 +172,7 @@ int create_runlist_files_previous(int device_id, struct proc_dir_entry *dir) {
 
 // Create files `/proc/gpu#/runlist#`, world readable
 int create_runlist_files_ampere(int device_id, struct proc_dir_entry *dir) {
-        ptop_device_info_t info;
+        ptop_device_info_ampere_t info;
         struct proc_dir_entry *rl_entry;
         int i, rl_id;
         char runlist_name[12];
@@ -182,7 +182,7 @@ int create_runlist_files_ampere(int device_id, struct proc_dir_entry *dir) {
         // to find the highest-valued one and add 1 to get the number of runlists.
 	for (i = 0; i < NV_PTOP_DEVICE_INFO__SIZE_1_AMPERE(&g_nvdebug_state[device_id]); i++) {
                 info.raw = nvdebug_readl(&g_nvdebug_state[device_id], NV_PTOP_DEVICE_INFO_AMPERE(i));
-                if (info.runlist_enum_ampere > max_rl_id)
+                if (info.runlist_enum > max_rl_id)
                         max_rl_id = info.runlist_enum;
         }
         // Create files to read each runlist. The read handling code looks at the
