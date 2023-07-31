@@ -687,7 +687,9 @@ typedef union {
   Also see dev_ce.ref.txt of NVIDIA's open-gpu-doc for info.
 */
 #define NV_PTOP_SCAL_NUM_CES 0x00022444
-//defined LCE->PCE mapping offset from nvgpu (same as ce_pce2lce_config_r(i) in nvgpu) 
+//defined GRCE->CE mapping offset from nvgpu
+#define NV_GRCE_FOR_CE(i)(0x00104034+(i)*4)
+//defined LCE->PCE mapping offset from nvgpu (same as ce_pce2lce_config_r(i) in nvgpu)
 #define NV_LCE_FOR_PCE(i)(0x00104040+(i)*4)
 
 /* Physical Copy Engine (PCE) information
