@@ -259,30 +259,45 @@ int __init nvdebug_init(void) {
 		num_gpcs_entry = proc_create_data(
 			"gpc_mask", 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
 			(void*)NV_FUSE_GPC);
-		// In both nouveau and nvgpu, the PCE_MAP register is only available on Volta+
-		if (g_nvdebug_state[res].chip_id >= NV_CHIP_ID_VOLTA) {
+		// In both nouveau and nvgpu, the PCE_MAP register is  available on Pascal+
+		if (g_nvdebug_state[res].chip_id >= NV_CHIP_ID_PASCAL){
 			
-			//create a pce mask for iteration
+			// Create a pce mask for iteration
 			u32 ce_pce_map = nvdebug_readl(&g_nvdebug_state[device_id], NV_CE_PCE_MAP);
 			u32 num_pce =  U32(hweight32(ce_pce_map));
-			u32 disabled_pce_mask = ~ce_pce_map;
 			char file_name[20];
 			int pce_id;
-			for (pce_id = 0; pce_id < num_pce; pce_id++){
-				//if pce is disabled, do nothing
-				if ((1 << pce_id) & disabled_pce_mask)
-					continue;
-				snprintf(file_name, 20, "lce_for_pce%d",pce_id);
-				lce_for_pce_entry = proc_create_data(
-                        	file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
-                        	(void*)(uintptr_t)NV_LCE_FOR_PCE(pce_id));
-				snprintf(file_name, 20, "grce_for_pce%d",pce_id);
-				grce_for_pce_entry = proc_create_data(
-				file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
-				(void*)(uintptr_t)NV_GRCE_FOR_CE(pce_id));
+			int i;
+			for (i = 0; pce_id = 0; pce_id < num_pce; i < MAP_SIZE; i++){
+				// If pce is enabled, create files and iterate pce_id; otherwise, do nothing
+				if ((1 << i) & ce_pce_map){	
+					snprintf(file_name, 20, "lce_for_pce%d",pce_id);
+					switch (g_nvdebug_state[res].chip_id){
 						
-				if (!lce_for_pce_entry || !grce_for_pce_entry)
-					return -ENOMEM;	
+						case NV_CHIP_ID_PASCAL:
+							lce_for_pce_entry = proc_create_data(
+                        					file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
+                        					(void*)(uintptr_t)NV_LCE_FOR_PCE_GP100(pce_id));
+							break;
+						case NV_CHIP_ID_VOLTA:
+							 lce_for_pce_entry = proc_create_data(
+                                                                file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
+                                                                (void*)(uintptr_t)NV_LCE_FOR_PCE_GV100(pce_id));
+							break;
+						case NV_CHIP_ID_AMPERE:
+							 lce_for_pce_entry = proc_create_data(
+                                                                file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
+                                                                (void*)(uintptr_t)NV_LCE_FOR_PCE_GA100(pce_id));
+							break;
+					}
+					snprintf(file_name, 20, "grce_for_pce%d",pce_id);
+					grce_for_pce_entry = proc_create_data(
+						file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
+					(void*)(uintptr_t)NV_GRCE_FOR_CE(pce_id));
+					if (!lce_for_pce_entry || !grce_for_pce_entry)
+                                       		return -ENOMEM;
+					pce_id++
+				}
 			}		
 
 			// TODO: Redo to num_pces
