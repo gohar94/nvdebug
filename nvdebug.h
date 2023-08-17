@@ -9,8 +9,6 @@
 #include <linux/version.h>  // For KERNEL_VERSION and LINUX_VERSION_CODE
 #include <asm/io.h>
 
-#define NV_BUILD_FOR_AMPERE
-
 /* Runlist Channel
   A timeslice group (TSG) is composed of channels. Each channel is a FIFO queue
   of GPU commands. These commands are typically queued from userspace.
@@ -382,6 +380,7 @@ typedef union {
 #define NV_CHIP_ID_GV11B 0x15B // Jetson Xavier embedded GPU
 #define NV_CHIP_ID_KEPLER 0x0E0
 #define NV_CHIP_ID_VOLTA 0x140
+#define NV_CHIP_ID_AMPERE 0x170
 
 inline static const char* ARCH2NAME(uint32_t arch) {
 	switch (arch) {
@@ -565,6 +564,7 @@ static const char* const ENGINE_TYPES_NAMES[ENGINE_TYPES_LEN] = {
 #define NV_PTOP_DEVICE_INFO__SIZE_1_AMPERE(g) (nvdebug_readl(g, 0x0224fc) >> 20)
 #define NV_PTOP_DEVICE_INFO__SIZE_1_PREVIOUS 64
 #define NV_PTOP_DEVICE_INFO_TYPE_COUNT 3
+#define NV_CHIP_ID_AMPERE 0x170
 typedef union {
 	struct {
 		uint32_t fault_id:7;
