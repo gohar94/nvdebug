@@ -564,7 +564,6 @@ static const char* const ENGINE_TYPES_NAMES[ENGINE_TYPES_LEN] = {
 #define NV_PTOP_DEVICE_INFO__SIZE_1_AMPERE(g) (nvdebug_readl(g, 0x0224fc) >> 20)
 #define NV_PTOP_DEVICE_INFO__SIZE_1_PREVIOUS 64
 #define NV_PTOP_DEVICE_INFO_TYPE_COUNT 3
-#define NV_CHIP_ID_AMPERE 0x170
 typedef union {
 	struct {
 		uint32_t fault_id:7;
