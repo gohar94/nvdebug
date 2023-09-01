@@ -425,8 +425,11 @@ inline static const char* ARCH2NAME(uint32_t arch) {
 	case 0x17:
 		return "Ampere";
 	case 0x18:
+		return "Hopper";
 	case 0x19:
-		return "Hopper (?) or Lovelace (?)";
+		return "Ada Lovelace";
+	case 0x20:
+		return "Blackwell (?)";
 	default:
 		if (arch < 0x19)
 			return "[unknown historical architecture]";
