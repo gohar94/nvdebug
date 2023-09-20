@@ -28,49 +28,64 @@ struct file_operations nvdebug_read_reg32_file_ops = {
 };
 
 typedef struct {
-	int total_entries;
-	int index;
-	int type_of_next_entry;
+	int idx; // Current index in the device_info table
+	int length; // Length of device_info table (including unpopulated entries)
+	int type_of_next_entry; // Only used on Ampere+ GPUs
+	bool has_next_entry; // Only used on Ampere+ GPUs for show() idempotence
 } device_info_iter;
 
 //// ==v== PTOP_DEVICE_INFO ==v== ////
 
 // Called to start or resume a sequence. Prior to 4.19, *pos is unreliable.
-// Initializes iterator `idx` state and returns it. Ends sequence on NULL.
+// Initializes iterator `iter` state and returns it. Ends sequence on NULL.
 static void* device_info_file_seq_start(struct seq_file *s, loff_t *pos) {
-        static device_info_iter idx;
-	struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
-	int is_ampere = g->chip_id >= NV_CHIP_ID_AMPERE;
-        // If start of sequence, reset `idx`
-        if (*pos == 0) {
-                idx.index = 0;
-		idx.type_of_next_entry = is_ampere ? 0 : -1;
+	static device_info_iter iter;
+	// If freshly starting a sequence, reset the iterator
+	if (*pos == 0) {
+		struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
+		iter.idx = 0;
+		iter.type_of_next_entry = 0;
+		iter.has_next_entry = 0;
+		// On Ampere+, the device_info table length can vary
+		if (g->chip_id > NV_CHIP_ID_AMPERE)
+			iter.length = NV_PTOP_DEVICE_INFO__SIZE_1_GA100(g);
+		else
+			iter.length = NV_PTOP_DEVICE_INFO__SIZE_1_GK104;
 	}
-	idx.total_entries = is_ampere ? NV_PTOP_DEVICE_INFO__SIZE_1_AMPERE(g) : NV_PTOP_DEVICE_INFO__SIZE_1_PREVIOUS;
-        // Number of possible info entries is fixed, and list is sparse
-        if (idx.index >= idx.total_entries)
-                return NULL;
-        return &idx;
-}
-
-// Steps to next record. Returns new value of `idx`.
-// Calls show() on non-NULL return
-static void* device_info_file_seq_next(struct seq_file *s, void *idx,
-				       loff_t *pos) {
-	device_info_iter *idx_iter = (device_info_iter*)idx;
-	(*pos)++; // Required by seq interface
-	// Number of possible info entries is fixed, and list is sparse
-	if (idx_iter->index++ >= idx_iter->total_entries)
+	// Number of possible info entries is fixed, and list is sparse, so stop
+	// iterating only when all entries have been checked, rather than on the first
+	// empty entry.
+	if (iter.idx >= iter.length)
 		return NULL;
-	return idx;
+	return &iter;
 }
 
-// Print info at index *idx. Returns non-zero on error.
-static int device_info_file_seq_show_previous(struct seq_file *s, void *idx) {
-	device_info_iter *idx_iter = (device_info_iter*)idx;
-	ptop_device_info_previous_t curr_info;
+// Steps to next record. Returns `&iter` (address should not change)
+// Calls show() on non-NULL return
+static void* device_info_file_seq_next(struct seq_file *s, void *iter_raw,
+				       loff_t *pos) {
+	device_info_iter *iter = (device_info_iter*)iter_raw;
+	(*pos)++; // Required by seq interface
+	// Number of possible info entries is fixed, and list is sparse, so stop
+	// iterating only when all entries have been checked, rather than on the first
+	// empty entry.
+	if (++iter->idx >= iter->length)
+		return NULL;
+	// The info_type field is not available in the Ampere device_info data, so
+	// it must be inferred. NOP for older devices (cheaper than another branch).
+	// This has to be here (rather than in the show function) to support the
+	// idempotence requirements of show() in the seq_file interface.
+	iter->type_of_next_entry = iter->has_next_entry ? iter->type_of_next_entry + 1 : 0;
+	return iter;
+}
+
+// Print info at iter->idx for Kepler--Turing GPUs. Returns non-zero on error.
+// Implementation of this function must be idempotent
+static int device_info_file_seq_show_gk104(struct seq_file *s, void *iter_raw) {
+	device_info_iter *iter = (device_info_iter*)iter_raw;
+	ptop_device_info_gk104_t curr_info;
 	struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
-	curr_info.raw = nvdebug_readl(g, NV_PTOP_DEVICE_INFO_PREVIOUS(idx_iter->index));
+	curr_info.raw = nvdebug_readl(g, NV_PTOP_DEVICE_INFO_GK104(iter->idx));
 	// Check for read errors
 	if (curr_info.raw == -1)
 		return -EIO;
@@ -102,7 +117,7 @@ static int device_info_file_seq_show_previous(struct seq_file *s, void *idx) {
 		if (curr_info.engine_type < ENGINE_TYPES_LEN)
 			seq_printf(s, "%s)\n", ENGINE_TYPES_NAMES[curr_info.engine_type]);
 		else
-			seq_printf(s, "Unknown Engine, introduced post-Ampere)\n");
+			seq_printf(s, "Unknown Historical)\n");
 		break;
 	case INFO_TYPE_NOT_VALID:
 	default:
@@ -116,69 +131,75 @@ static int device_info_file_seq_show_previous(struct seq_file *s, void *idx) {
 	return 0;
 }
 
-// Print info at index *idx for Ampere GPUs. Returns non-zero on error.
-static int device_info_file_seq_show_ampere(struct seq_file *s, void *idx) {
-	device_info_iter *idx_iter = (device_info_iter*)idx;
-        ptop_device_info_ampere_t curr_info;
-        struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
-        curr_info.raw = nvdebug_readl(g, NV_PTOP_DEVICE_INFO_AMPERE(idx_iter->index));
-        // Check for read errors
-        if (curr_info.raw == -1)
-                return -EIO;
-	// The info_type field is not available in the Ampere device_info data, so it must be inferred
-        int info_type = curr_info.raw ? idx_iter->type_of_next_entry : -1;
-        // Parse and print the data
-        switch(info_type) {
-        case 0:
-                seq_printf(s, "|           instance %d\n", curr_info.inst_id);
-                seq_printf(s, "| Fault ID:        %3d\n", curr_info.fault_id);
-		seq_printf(s, "| Engine Type:      %2d (", curr_info.engine_type);
-                if (curr_info.engine_type < ENGINE_TYPES_LEN)
-                        seq_printf(s, "%s)\n", ENGINE_TYPES_NAMES[curr_info.engine_type]);
-                else
-                        seq_printf(s, "Unknown Engine, introduced post-Ampere)\n");
-                break;
-        case 1:
-                seq_printf(s, "| BAR0 Base %#.8x\n", curr_info.pri_base << 12);
-                seq_printf(s, "| Reset ID:         %2d\n", curr_info.reset_enum);
-                break;
-        case 2:
-                seq_printf(s, "| Host's Engine ID: %2d\n", curr_info.engine_enum);
-                seq_printf(s, "| Runlist ID:       %2d\n", curr_info.runlist_enum);
-                break;
-        default:
-                // Device info records are sparse, so skip unset or unknown ones
-                return 0;
-        }
-        if(info_type != -1) idx_iter->type_of_next_entry++;
-        // Draw a line between each device entry
-        if (!curr_info.has_next_entry) {
-		idx_iter->type_of_next_entry = 0;
-                seq_printf(s, "+---------------------+\n");
+// Print info at iter->idx for Ampere+ GPUs. Returns non-zero on error.
+// Implementation of this function must be idempotent
+static int device_info_file_seq_show_ga100(struct seq_file *s, void *iter_raw) {
+	device_info_iter *iter = (device_info_iter*)iter_raw;
+	ptop_device_info_ga100_t curr_info;
+	struct nvdebug_state *g = &g_nvdebug_state[seq2gpuidx(s)];
+	curr_info.raw = nvdebug_readl(g, NV_PTOP_DEVICE_INFO_GA100(iter->idx));
+	// Check for read errors
+	if (curr_info.raw == -1)
+		return -EIO;
+
+	// Update tracking data only used by next(); allows preserving idempotence
+	iter->has_next_entry = curr_info.has_next_entry;
+	// Silently skip empty entries
+	if (curr_info.raw == 0)
+		return 0;
+	// In nvdebug, an entry is considered invalid if it does not consist of at
+	// least two rows. So, if this is the first row of an entry, but another row
+	// is not indicated, this entry is invalid and should be skipped.
+	if (iter->type_of_next_entry == 0 && !curr_info.has_next_entry) {
+		printk(KERN_WARNING "[nvdebug] Skipping seemingly-invalid device_info entry (idx: %d, raw: %#0x)\n", iter->idx, curr_info.raw);
+		return 0;
 	}
-        return 0;
+
+	// Parse and print the data
+	switch(iter->type_of_next_entry) {
+	case 0:
+		seq_printf(s, "|           instance %d\n", curr_info.inst_id);
+		seq_printf(s, "| Fault ID:        %3d\n", curr_info.fault_id);
+		seq_printf(s, "| Engine Type:      %2d (", curr_info.engine_type);
+		if (curr_info.engine_type < ENGINE_TYPES_LEN)
+			seq_printf(s, "%s)\n", ENGINE_TYPES_NAMES[curr_info.engine_type]);
+		else
+			seq_printf(s, "Unknown, introduced post-Lovelace)\n");
+		break;
+	case 1:
+		seq_printf(s, "| BAR0 Base %#.8x\n", curr_info.pri_base << 12);
+		seq_printf(s, "| Reset ID:         %2d\n", curr_info.reset_enum);
+		break;
+	case 2:
+		seq_printf(s, "| Host's Engine ID: %2d\n", curr_info.engine_enum);
+		seq_printf(s, "| Runlist ID:       %2d\n", curr_info.runlist_enum);
+		break;
+	default:
+		printk(KERN_WARNING "[nvdebug] Skipping unexpected continuation of device_info entry (idx: %d, raw: %#0x)\n", iter->idx, curr_info.raw);
+	}
+
+	// Draw a line between each device entry
+	if (!curr_info.has_next_entry)
+		seq_printf(s, "+---------------------+\n");
+	return 0;
 }
 
 static void device_info_file_seq_stop(struct seq_file *s, void *idx) {
-        // No cleanup needed
+	// No cleanup needed
 }
 
-static const struct seq_operations device_info_file_seq_ops = {
+static struct seq_operations device_info_file_seq_ops = {
 	.start = device_info_file_seq_start,
 	.next = device_info_file_seq_next,
-	.stop = device_info_file_seq_stop
+	.stop = device_info_file_seq_stop,
 };
 
 static int device_info_file_open(struct inode *inode, struct file *f) {
-	if(g_nvdebug_state[file2parentgpuidx(f)].chip_id >= NV_CHIP_ID_AMPERE) {
-		static struct seq_operations file_seq_ops_ampere = device_info_file_seq_ops;
-		file_seq_ops_ampere.show = device_info_file_seq_show_ampere;
-		return seq_open(f, &file_seq_ops_ampere);
-	} else {
-		static struct seq_operations file_seq_ops_previous = device_info_file_seq_ops;
-                file_seq_ops_previous.show = device_info_file_seq_show_previous;
-		return seq_open(f, &file_seq_ops_previous);
-	}
+	if (g_nvdebug_state[file2parentgpuidx(f)].chip_id >= NV_CHIP_ID_AMPERE)
+		device_info_file_seq_ops.show = device_info_file_seq_show_ga100;
+	else
+		device_info_file_seq_ops.show = device_info_file_seq_show_gk104;
+	return seq_open(f, &device_info_file_seq_ops);
 }
 
 struct file_operations device_info_file_ops = {
