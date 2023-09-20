@@ -47,7 +47,7 @@ static void* device_info_file_seq_start(struct seq_file *s, loff_t *pos) {
 		iter.type_of_next_entry = 0;
 		iter.has_next_entry = 0;
 		// On Ampere+, the device_info table length can vary
-		if (g->chip_id > NV_CHIP_ID_AMPERE)
+		if (g->chip_id >= NV_CHIP_ID_AMPERE)
 			iter.length = NV_PTOP_DEVICE_INFO__SIZE_1_GA100(g);
 		else
 			iter.length = NV_PTOP_DEVICE_INFO__SIZE_1_GK104;
