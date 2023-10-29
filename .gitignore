@@ -5,3 +5,4 @@
 *.o.*
 modules.order
 Module.symvers
+nvdebug.mod
