@@ -9,8 +9,9 @@
  * - Helper functions for nvdebug
  */
 
-#include <linux/proc_fs.h>  // For PDE_DATA() macro
 #include <linux/device.h>   // For dev_get_drvdata()
+#include <linux/seq_file.h> // For struct seq_file
+#include <linux/proc_fs.h>  // For PDE_DATA() macro
 #include <linux/version.h>  // For KERNEL_VERSION and LINUX_VERSION_CODE
 #include <asm/io.h>
 
