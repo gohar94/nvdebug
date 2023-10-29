@@ -567,7 +567,9 @@ static const char* const ENGINE_TYPES_NAMES[ENGINE_TYPES_LEN] = {
 	"FLA: Fabric Logical Addressing",
 };
 
+// These field are from nvgpu/include/nvgpu/hw/ga100/hw_top_ga100.h
 typedef union {
+	// _info type fields
 	struct {
 		uint32_t fault_id:11;
 		 uint32_t padding0:5;
@@ -575,22 +577,24 @@ typedef union {
 		enum ENGINE_TYPES engine_type:7; // "type_enum"
 		bool has_next_entry:1;
 	} __attribute__((packed));
+	// _info2 type fields
 	struct {
-		uint32_t reset_enum:8; // "reset_id"
+		uint32_t reset_id:8;
 		uint32_t pri_base:18; // "device_pri_base"
 		 uint32_t padding1:4;
 		uint32_t is_engine:1;
 		 uint32_t padding2:1;
 	} __attribute__((packed));
 	struct {
-		uint32_t engine_enum:2; // "rleng_id"
+		uint32_t rleng_id:2;
 		 uint32_t padding3:8;
-		uint32_t runlist_enum:16; // "runlist_pri_base"
+		uint32_t runlist_pri_base:16;
 		 uint32_t padding4:6;
 	} __attribute__((packed));
 	uint32_t raw;
 } ptop_device_info_ga100_t;
 
+// These field are from open-gpu-doc/manuals/volta/gv100/dev_top.ref.txt
 typedef union {
 	// DATA type fields
 	struct {
