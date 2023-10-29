@@ -9,12 +9,14 @@
  * - Helper functions for nvdebug
  */
 
-// TODO(jbakita): Don't depend on these.
-#include <nvgpu/gk20a.h>  // For struct gk20a
 #include <linux/proc_fs.h>  // For PDE_DATA() macro
 #include <linux/device.h>   // For dev_get_drvdata()
 #include <linux/version.h>  // For KERNEL_VERSION and LINUX_VERSION_CODE
 #include <asm/io.h>
+
+// Fully defined in include/nvgpu/gk20a.h. We only pass around pointers to
+// this, so declare as incomplete type to avoid pulling in the nvgpu headers.
+struct gk20a;
 
 /* Runlist Channel
   A timeslice group (TSG) is composed of channels. Each channel is a FIFO queue
