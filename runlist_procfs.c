@@ -119,8 +119,9 @@ static int runlist_file_seq_show(struct seq_file *s, void *raw_rl_iter) {
 	struct nvdebug_state *g = &g_nvdebug_state[file2parentgpuidx(s->file)];
 	if (entry_type(g, entry) == ENTRY_TYPE_TSG) {
 		if (rl_iter->channels_left_in_tsg) {
-			printk(KERN_WARNING "[nvdebug] Found a TSG @ %px when %d channels were still expected under the previous TSG in the runlist!\n", entry, rl_iter->channels_left_in_tsg);
-			return -EIO;
+			printk(KERN_WARNING "[nvdebug] Found TSG ID%d @ %px when %d channels were still expected under the previous TSG in the runlist!\n", tsgid(g, entry), entry, rl_iter->channels_left_in_tsg);
+			while (rl_iter->channels_left_in_tsg--)
+				seq_printf(s, "[missing channel]\n");
 		}
 		rl_iter->channels_left_in_tsg = tsg_length(g, entry);
 		seq_printf(s, "+---- TSG Entry %-3d---+\n", tsgid(g, entry));
