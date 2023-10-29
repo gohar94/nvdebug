@@ -99,6 +99,8 @@ int probe_and_cache_device(void) {
 		if (ids.raw == -1)
 			return -EADDRNOTAVAIL;
 		g_nvdebug_state[i].chip_id = ids.chip_id;
+		g_nvdebug_state[i].pcid = NULL;
+		g_nvdebug_state[i].bar3 = NULL;
 		printk(KERN_INFO "[nvdebug] Chip ID %x (architecture %s) detected on platform bus and initialized.",
 		       ids.chip_id, ARCH2NAME(ids.architecture));
 		i++;
