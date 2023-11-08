@@ -28,7 +28,8 @@ extern struct file_operations enable_channel_file_ops;
 extern struct file_operations switch_to_tsg_file_ops;
 extern struct file_operations device_info_file_ops;
 extern struct file_operations nvdebug_read_reg32_file_ops;
-extern struct file_operations nvdebug_read4_pascal_file_ops;
+extern struct file_operations nvdebug_read_reg_range_file_ops;
+
 // Bus types are global symbols in the kernel
 extern struct bus_type platform_bus_type;
 struct nvdebug_state g_nvdebug_state[NVDEBUG_MAX_DEVICES];
@@ -261,62 +262,92 @@ int __init nvdebug_init(void) {
 			(void*)NV_FUSE_GPC);
 		// In both nouveau and nvgpu, the PCE_MAP register is  available on Pascal+
 		if (g_nvdebug_state[res].chip_id >= NV_CHIP_ID_PASCAL){
-			// Declare struct for storing pce index and offset
-			struct combo local_combo;
-			struct combo* local_combo_ptr = &local_combo;	
+			// Used for reading a subset of a register on pascal
+			union reg_range pascal_reg;
 			// Create a pce mask for iteration
 			u32 ce_pce_map = nvdebug_readl(&g_nvdebug_state[device_id], NV_CE_PCE_MAP);
-			char file_name[20];
+			char file_name[21];
 			int pce_id = 0;
+			int pce_num = 0;
 			int i;
-			for (i = 0; i < MAP_SIZE; i++){
+			for (pce_id = 0; pce_id < MAP_SIZE; pce_id++) {
 				// If pce is enabled, create files and iterate pce_id; otherwise, do nothing
-				if ((1 << i) & ce_pce_map){	
-					snprintf(file_name, 20, "lce_for_pce%d",pce_id);
+				if ((1 << pce_id) & ce_pce_map) {
+					snprintf(file_name, 20, "lce_for_pce%d", pce_num);
 					// Depending on GPU architecture, fetch data for the LCE of particular PCE
-					switch (g_nvdebug_state[res].chip_id & 0xff0){
-						
+					switch (g_nvdebug_state[res].chip_id & 0xff0) {
 						case NV_CHIP_ID_PASCAL:
-							local_combo.offset = NV_LCE_FOR_PCE_GP100(pce_id);
-							local_combo.index = pce_id;
+							// On Pascal, two PCE configurations are packed per-byte.
+							// Work around this by leveraging that we only run on 64-bit
+							// platforms (can assume that a void* is 64-bits), and that
+							// GPU register offsets are only 32-bits. Use the other 32
+							// bits to store which bits to print.
+							pascal_reg.offset = NV_LCE_FOR_PCE_GP100(0);
+							pascal_reg.start_bit = pce_id * 4;
+							pascal_reg.stop_bit = pce_id * 4 + 4;
 							lce_for_pce_entry = proc_create_data(
-                        					file_name, 0444, dir, compat_ops(&nvdebug_read4_pascal_file_ops),
-                        					*(void**)local_combo_ptr);
+											file_name, 0444, dir, compat_ops(&nvdebug_read_reg_range_file_ops),
+											(void*)pascal_reg.raw);
 							break;
 						case NV_CHIP_ID_VOLTA:
-							 lce_for_pce_entry = proc_create_data(
-                                                                file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
-                                                                (void*)(uintptr_t)NV_LCE_FOR_PCE_GV100(pce_id));
-							break;
-						case NV_CHIP_ID_AMPERE:
-							 lce_for_pce_entry = proc_create_data(
-                                                                file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
-                                                                (void*)(uintptr_t)NV_LCE_FOR_PCE_GA100(pce_id));
-							break;
+						case NV_CHIP_ID_VOLTA_INTEGRATED:
 						case NV_CHIP_ID_TURING:
 							lce_for_pce_entry = proc_create_data(
-                                                                file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
-                                                                (void*)(uintptr_t)NV_LCE_FOR_PCE_TU104(pce_id));
+											file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
+											(void*)(uintptr_t)NV_LCE_FOR_PCE_GV100(pce_id));
 							break;
-							
+						case NV_CHIP_ID_AMPERE:
+						case NV_CHIP_ID_HOPPER:
+						case NV_CHIP_ID_ADA:
+							 lce_for_pce_entry = proc_create_data(
+											file_name, 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
+											(void*)(uintptr_t)NV_LCE_FOR_PCE_GA100(pce_id));
+							break;
 					}
-					// Make 2 files for 2 GRCEs
-				       	if (pce_id < NV_GRCE_NUM){	
-						local_combo.offset = NV_GRCE_FOR_CE(pce_id);
-						local_combo.index = 0;
-						snprintf(file_name, 20, "pce_for_grce%d",pce_id);
-						grce_for_pce_entry = proc_create_data(
-						file_name, 0444, dir, compat_ops(&nvdebug_read4_pascal_file_ops),
-					*(void**)local_combo_ptr);
-					}
-					if (!lce_for_pce_entry || !grce_for_pce_entry)
-                                       		return -ENOMEM;
-					pce_id++;
-					
-				}	
-			}	
+					if (!lce_for_pce_entry)
+						return -ENOMEM;
+					pce_num++;
+				}
+			}
+			// We assume 2 GRCEs (reminder: GRCE0 and 1 are just LCE0 and 1)
+			for (i = 0; i < 2; i++) {
+				union reg_range grce_reg = {0};
+				snprintf(file_name, 21, "shared_lce_for_grce%d", i);
+				// The offset used here is only documented for Turing
+				// Actually, Pascal through Turing
+				// On Pascal, it's only 3 bits, every 8 bits
+				// On Volta-Turing, it start at same offset, but it's lower 4 bits, every 32 bits
+				// On Ampere+ it starts at 0x001041c0, but is the same layout as Volta-Turing
+				switch (g_nvdebug_state[res].chip_id & 0xff0) {
+					case NV_CHIP_ID_PASCAL:
+						grce_reg.offset = NV_GRCE_FOR_CE_GP100(0);
+						grce_reg.start_bit = i * 8;
+						grce_reg.stop_bit = grce_reg.start_bit + 3;
+						break;
+					case NV_CHIP_ID_VOLTA:
+					case NV_CHIP_ID_VOLTA_INTEGRATED:
+					case NV_CHIP_ID_TURING:
+						grce_reg.offset = NV_GRCE_FOR_CE_GP100(i);
+						grce_reg.start_bit = 0;
+						grce_reg.stop_bit = grce_reg.start_bit + 4;
+						break;
+					case NV_CHIP_ID_AMPERE:
+					case NV_CHIP_ID_HOPPER:
+					case NV_CHIP_ID_ADA:
+						grce_reg.offset = NV_GRCE_FOR_CE_GA100(i);
+						grce_reg.start_bit = 0;
+						grce_reg.stop_bit = grce_reg.start_bit + 4;
+						break;
+				}
+				grce_for_pce_entry = proc_create_data(
+								file_name, 0444, dir, compat_ops(&nvdebug_read_reg_range_file_ops),
+								(void*)grce_reg.raw);
+				if (!grce_for_pce_entry)
+					return -ENOMEM;
+			}
 
 			// TODO: Redo to num_pces
+			// Create file `/proc/gpu#/pce_map`, world readable
 			num_gpcs_entry = proc_create_data(
 				"pce_map", 0444, dir, compat_ops(&nvdebug_read_reg32_file_ops),
 				(void*)NV_CE_PCE_MAP);
