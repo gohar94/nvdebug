@@ -1141,3 +1141,6 @@ static inline void nvdebug_writeq(struct nvdebug_state *s, u32 r, u64 v) {
 	writeq_relaxed(v, s->regs + r);
 	wmb();
 }
+// Defined in bus.c
+int addr_to_pramin_mut(struct nvdebug_state *g, uint64_t addr, enum INST_TARGET target);
+int get_bar2_pdb(struct nvdebug_state *g, void **pdb, bool *is_v2_pdb);
