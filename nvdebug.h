@@ -1036,10 +1036,10 @@ struct nvdebug_state {
 #define VERSIONED_RL_ACCESSOR(_ENTRY_TYPE, type, prop) \
 	__attribute__((unused)) \
 	static type (prop)(const struct nvdebug_state *g, const void *raw) { \
-		if (g->chip_id > NV_CHIP_ID_VOLTA) { \
+		if (g->chip_id >= NV_CHIP_ID_VOLTA) { \
 			const struct gv100_runlist_ ## _ENTRY_TYPE *entry = (struct gv100_runlist_ ## _ENTRY_TYPE*)raw; \
 			return entry->prop; \
-		} else if (g->chip_id > NV_CHIP_ID_KEPLER) { \
+		} else if (g->chip_id >= NV_CHIP_ID_KEPLER) { \
 			const struct gk110_runlist_ ## _ENTRY_TYPE *entry = (struct gk110_runlist_ ## _ENTRY_TYPE*)raw; \
 			return entry->prop; \
 		} else { \
