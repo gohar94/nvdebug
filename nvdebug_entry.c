@@ -90,7 +90,10 @@ int probe_and_cache_device(void) {
 	// Search for GP10B (Jetson TX2)
 	while (!dev && (temp_dev = bus_find_device_by_name(&platform_bus_type, dev, "17000000.gp10b")))
 		dev = temp_dev;
-	// TODO: Support other platform bus devices (gk20a - TK1, gm20b - TX1)
+	// Search for GM10A (Jetson TX1)
+	while (!dev && (temp_dev = bus_find_device_by_name(&platform_bus_type, dev, "57000000.gpu")))
+		dev = temp_dev;
+	// TODO: Support other platform bus devices (gk20a - TK1)
 	if (dev) {
 		mc_boot_0_t ids;
 		g_nvdebug_state[i].g = get_gk20a(dev);
