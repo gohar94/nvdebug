@@ -15,8 +15,9 @@
 #ifdef DETAILED_CHANNEL_INFO
 static int runlist_detail_seq_show_chan(struct seq_file *s, struct nvdebug_state *g, uint32_t chid, char *prefix) {
 	channel_ctrl_t chan;
-	char *loc_txt;
-	u64 instance_ptr;
+	const char *loc_txt;
+	uint64_t instance_ptr;
+
 	chan.raw = nvdebug_readq(g, NV_PCCSR_CHANNEL_INST(chid));
 	loc_txt = target_to_text(chan.inst_target);
 	if (!loc_txt)
@@ -34,8 +35,8 @@ static int runlist_detail_seq_show_chan(struct seq_file *s, struct nvdebug_state
 	seq_printf(s, "%s| Status:           %2d|\n", prefix, chan.status);
 	seq_printf(s, "%s| Busy:              %d|\n", prefix, chan.busy);
 	seq_printf(s, "%s| Instance PTR:       |\n", prefix);
-	seq_printf(s, "%s| %#018llx  |\n", prefix, instance_ptr);
-	seq_printf(s, "%s| %-20s|\n", prefix, loc_txt);
+	seq_printf(s, "%s|   %#018llx|\n", prefix, instance_ptr);
+	seq_printf(s, "%s| %20s|\n", prefix, loc_txt);
 	seq_printf(s, "%s| Instance bound:    %d|\n", prefix, chan.inst_bind);
 	// START TEMP
 	// "runlist_id -1 is synonym for the ENGINE_GR_GK20A runlist id"
@@ -155,8 +156,8 @@ static int runlist_file_seq_show(struct seq_file *s, void *raw_rl_iter) {
 			seq_printf(s, "%s| Runqueue Selector: %d|\n", indt,
 				   ((struct gv100_runlist_chan*)entry)->runqueue_selector);
 		seq_printf(s, "%s| Instance PTR:       |\n", indt);
-		seq_printf(s, "%s| %#018llx  |\n", indt, instance_ptr);
-		seq_printf(s, "%s| %-20s|\n", indt, target_to_text(inst_target(g, entry)));
+		seq_printf(s, "%s|   %#018llx|\n", indt, instance_ptr);
+		seq_printf(s, "%s| %20s|\n", indt, target_to_text(inst_target(g, entry)));
 		seq_printf(s, "%s+---------------------+\n", indt);
 #endif
 	}
