@@ -9,7 +9,7 @@
 #include <linux/pci.h>  // For PCI device scanning
 #include <linux/proc_fs.h>  // So we can set up entries in /proc
 
-#include "nvdebug.h"
+#include "nvdebug_linux.h"
 #include "stubs.h"
 
 // Enable to intercept and log GPU interrupts. Historically used to benchmark
@@ -93,7 +93,7 @@ int probe_and_cache_devices(void) {
 	// Search for GP10B (Jetson TX2)
 	while (!dev && (temp_dev = bus_find_device_by_name(&platform_bus_type, dev, "17000000.gp10b")))
 		dev = temp_dev;
-	// Search for GM10A (Jetson TX1)
+	// Search for GM20B (Jetson TX1)
 	while (!dev && (temp_dev = bus_find_device_by_name(&platform_bus_type, dev, "57000000.gpu")))
 		dev = temp_dev;
 	// TODO: Support other platform bus devices (gk20a - TK1)
@@ -173,7 +173,7 @@ int create_runlist_files(int device_id, struct proc_dir_entry *dir) {
 			max_rl_id = info.runlist_enum;
 	}
 	// Create files to read each runlist. The read handling code looks at the
-	// PDE_DATA associated with the file to determine what the runlist ID is.
+	// `pde_data` associated with the file to determine what the runlist ID is.
 	for (rl_id = 0; rl_id <= max_rl_id; rl_id++) {
 		snprintf(runlist_name, 12, "runlist%d", rl_id);
 		rl_entry = proc_create_data(

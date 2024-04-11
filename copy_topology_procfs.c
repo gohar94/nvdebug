@@ -1,6 +1,6 @@
 // Copyright 2024 Joshua Bakita
 
-#include "nvdebug.h"
+#include "nvdebug_linux.h"
 
 // Maximum number of LCEs that we will print
 #define MAX_LCES 32

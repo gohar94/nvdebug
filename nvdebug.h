@@ -7,13 +7,11 @@
  * - Detailed GPU information (PTOP, FUSE, and CE)
  * - PRAMIN, BAR1/2, and page table status
  * - Helper functions for nvdebug
+ *
+ * This function should not depend on any Linux-internal headers, and may be
+ * included outside of nvdebug.
  */
-
-#include <linux/device.h>   // For dev_get_drvdata()
-#include <linux/seq_file.h> // For struct seq_file
-#include <linux/proc_fs.h>  // For PDE_DATA() macro
-#include <linux/version.h>  // For KERNEL_VERSION and LINUX_VERSION_CODE
-#include <asm/io.h>
+#include <linux/types.h>
 
 // Fully defined in include/nvgpu/gk20a.h. We only pass around pointers to
 // this, so declare as incomplete type to avoid pulling in the nvgpu headers.
@@ -1147,8 +1145,11 @@ typedef union {
 } page_tbl_entry_v0_t;
 */
 
-// TODO(jbakita): Maybe put the above GPU types in a different file.
 
+
+/* Begin nvdebug types and functions */
+
+// Vendor ID for PCI devices manufactured by NVIDIA
 #define NV_PCI_VENDOR 0x10de
 struct nvdebug_state {
 	// Pointer to the mapped base address of the GPU control registers (obtained
@@ -1195,7 +1196,6 @@ struct nvdebug_state {
 			const struct gk110_runlist_ ## _ENTRY_TYPE *entry = (struct gk110_runlist_ ## _ENTRY_TYPE*)raw; \
 			return entry->prop; \
 		} else { \
-			printk(KERN_WARNING "[nvdebug] " #prop " unavailable on GPU ID %x, which is older than Kepler.\n", g->chip_id); \
 			return (type)0; \
 		} \
 	}
@@ -1250,96 +1250,18 @@ uint64_t search_v1_page_directory(
 	struct nvdebug_state *g,
 	page_dir_config_t pd_config,
 	uint64_t addr_to_find);
-
-
-static inline struct gk20a *get_gk20a(struct device *dev) {
-        // XXX: Only works because gk20a* is the first member of gk20a_platform
-        return *((struct gk20a**)dev_get_drvdata(dev));
-}
-
-// We us the data field of the proc_dir_entry ("PDE" in this function) to store
-// our index into the g_nvdebug_state array
-static inline int seq2gpuidx(struct seq_file *s) {
-        const struct file *f = s->file;
-        return (uintptr_t)PDE_DATA(file_inode(f));
-}
-static inline int file2gpuidx(const struct file *f) {
-        return (uintptr_t)PDE_DATA(file_inode(f));
-}
-static inline int file2parentgpuidx(const struct file *f) {
-	// Should be safe to call on ProcFS entries, as our parent should (?)
-	// still exist if we're called. If not, there are worse races in this
-	// module.
-	return (uintptr_t)PDE_DATA(file_dentry(f)->d_parent->d_inode);
-}
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,6,0)
-// Commit 643eb158a3 in nvgpu moved the mapped registers to the second entry
-// of the gk20a struct (after a function pointer). This change was made as L4T
-// was upgraded from Linux 4.9 to 5.10 (r32 -> r34+)
-// Note that this is wrong if nvgpu was built without CONFIG_NVGPU_NON_FUSA
-// i.e. if FUSA was enabled, this is wrong.
-#define gk20a_regs(gk20a) (*(void**)((void*)gk20a + sizeof(void(*)(void))))
-#else
-#include <os/linux/os_linux.h>  // For struct nvgpu_os_linux, which holds regs
-#define gk20a_regs(gk20a) (container_of(gk20a, struct nvgpu_os_linux, g)->regs)
-#endif
-
-// Similar to nvgpu_readl()
-// (except we don't try to resolve situations where regs is NULL)
-static inline u32 nvdebug_readl(struct nvdebug_state *s, u32 r) {
-	u32 ret;
-	if (unlikely(!s->regs || (s->g && !gk20a_regs(s->g)))) {
-		printk(KERN_ERR "[nvdebug] nvdebug_readl: Unable to read; registers unavailable. Is GPU on?\n");
-		return -1;
-	}
-	ret = readl(s->regs + r);
-	// It seems like the GPU returns this as a flag value for bad addresses
-	if (ret == 0xbadf5040) {
-		printk(KERN_ERR "[nvdebug] nvdebug_readl: Unable to read from register offset %#x; bad data\n", r);
-		return -1;
-	}
-	return ret;
-}
-
-// quadword version of nvdebug_readl()
-static inline u64 nvdebug_readq(struct nvdebug_state *s, u32 r) {
-	u64 ret;
-	if (unlikely(!s->regs || (s->g && !gk20a_regs(s->g)))) {
-		printk(KERN_ERR "[nvdebug] nvdebug_readq: Unable to read; registers unavailable. Is GPU on?\n");
-		return -1;
-	}
-	// readq seems to always return the uppermost 32 bits as 0, so workaround with readl
-	ret = readl(s->regs + r);
-	ret |= ((u64)readl(s->regs + r + 4)) << 32;
-	// It seems like the GPU returns this as a flag value for bad addresses
-	if ((ret & 0xffffffffull) == 0xbadf5040ull) {
-		printk(KERN_ERR "[nvdebug] nvdebug_readq: Unable to read from register offset %#x; bad data\n", r);
-		return -1;
-	}
-	return ret;
-}
-
-// Similar to nvgpu_writel()
-static inline void nvdebug_writel(struct nvdebug_state *s, u32 r, u32 v) {
-	if (unlikely(!s->regs || (s->g && !gk20a_regs(s->g)))) {
-		printk(KERN_ERR "[nvdebug] nvdebug_writel: Unable to write; registers unavailable. Is GPU on?\n");
-		return;
-	}
-	writel_relaxed(v, s->regs + r);
-	wmb();
-}
-
-// quadword version of nvdebug_writel()
-// XXX: This probably doesn't work XXX: Untested
-static inline void nvdebug_writeq(struct nvdebug_state *s, u32 r, u64 v) {
-	if (unlikely(!s->regs || (s->g && !gk20a_regs(s->g)))) {
-		printk(KERN_ERR "[nvdebug] nvdebug_writeq: Unable to write; registers unavailable. Is GPU on?\n");
-		return;
-	}
-	writeq_relaxed(v, s->regs + r);
-	wmb();
-}
 // Defined in bus.c
 int addr_to_pramin_mut(struct nvdebug_state *g, uint64_t addr, enum INST_TARGET target);
 int get_bar2_pdb(struct nvdebug_state *g, page_dir_config_t* pd);
+
+// Some portions of nvdebug can be included from kernel- or user-space (just
+// this file at present). In order for these compiled object files to be
+// usable in either setting, the appropriate version of the following functions
+// must be selected at link-time. Unfortunately, this precludes inlining (as
+// the implementation of an inline function must be known at compile time)
+// Implementations of these functions are provided for kernel-space by
+// nvdebug_linux.c.
+uint32_t nvdebug_readl(struct nvdebug_state *s, uint32_t r);
+uint64_t nvdebug_readq(struct nvdebug_state *s, uint32_t r);
+void nvdebug_writel(struct nvdebug_state *s, uint32_t r, uint32_t v);
+void nvdebug_writeq(struct nvdebug_state *s, uint32_t r, uint64_t v);

@@ -1,7 +1,7 @@
 #include <linux/seq_file.h> // For seq_* functions and types
 #include <linux/version.h>  // Macros to detect kernel version
 
-#include "nvdebug.h"
+#include "nvdebug_linux.h"
 
 #define RUNLIST_PROCFS_NAME "runlist"
 #define DETAILED_CHANNEL_INFO
