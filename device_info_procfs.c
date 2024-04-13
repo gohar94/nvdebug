@@ -23,6 +23,11 @@ static ssize_t nvdebug_reg32_read(struct file *f, char __user *buf, size_t size,
 	return chars_written;
 }
 
+struct file_operations nvdebug_read_reg32_file_ops = {
+	.read = nvdebug_reg32_read,
+	.llseek = default_llseek,
+};
+
 static ssize_t nvdebug_reg_range_read(struct file *f, char __user *buf, size_t size, loff_t *off) {
 	char out[12];
 	int chars_written;
@@ -48,11 +53,6 @@ static ssize_t nvdebug_reg_range_read(struct file *f, char __user *buf, size_t s
 	*off += chars_written;
 	return chars_written;
 }
-
-struct file_operations nvdebug_read_reg32_file_ops = {
-	.read = nvdebug_reg32_read,
-	.llseek = default_llseek,
-};
 
 // Generic mechanism used for printing a subset of bits from a register
 // Please store a `union reg_range` rather than a `uintptr_t` in the pde_data

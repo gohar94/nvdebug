@@ -126,6 +126,9 @@ struct gm107_runlist_chan {
   TSGs appear to have been introduced with Kepler and stayed the same until
   they were rearranged at the time of channel rearrangement to support longer
   GPU instance addresses with Volta.
+
+  According to nvgpu, "timeslice is measured with PTIMER [which may be] lower
+  than 1GHz."
 */
 
 // Support: Volta, Turing*, Ampere*
@@ -527,10 +530,7 @@ typedef union {
   upon reaching the first entry of INFO_TYPE_NOT_VALID.
 
   The fields for the Ampere version of the GPU are a strict subset of those for
-  the earlier versions. They are in different positions within the struct and
-  have names ending in _ampere to distinguish them. Other than that, each
-  Ampere device info field is functionally identical to the equivalent field in
-  the previous version.
+  the earlier versions.
 
   INFO_TYPE          : Is this a DATA, ENUM, or ENGINE_TYPE table entry?
   HAS_NEXT_ENTRY     : Does the following entry refer to the same engine?
@@ -573,7 +573,7 @@ typedef union {
   == INFO_TYPE_ENGINE_TYPE fields ==
   ENGINE_TYPE        : What type of engine is this? (see ENGINE_TYPES_NAMES) 
 
-  Support: Kepler, Maxwell, Pascal, Volta, Ampere
+  Support: Kepler, Maxwell, Pascal, Volta, Turing, Ampere
   See dev_top.ref.txt of NVIDIA's open-gpu-doc for more info.
 */
 
