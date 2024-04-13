@@ -31,6 +31,7 @@ extern struct file_operations device_info_file_ops;
 extern struct file_operations copy_topology_file_ops;
 extern struct file_operations nvdebug_read_reg32_file_ops;
 extern struct file_operations nvdebug_read_reg_range_file_ops;
+extern struct file_operations local_memory_file_ops;
 
 struct nvdebug_state g_nvdebug_state[NVDEBUG_MAX_DEVICES];
 unsigned int g_nvdebug_devices = 0;
@@ -303,6 +304,13 @@ int __init nvdebug_init(void) {
 					(void*)NV_FUSE_GPC_GM107))
 				goto out_nomem;
 		}
+		// Create file `/proc/gpu#/local_memory`, world readable (Pascal+)
+		if (g_nvdebug_state[res].chip_id >= NV_CHIP_ID_PASCAL) {
+			if (!proc_create_data(
+					"local_memory", 0444, dir, compat_ops(&local_memory_file_ops),
+					(void*)0x00100ce0))
+				goto out_nomem;
+			}
 		// Create files exposing LCE and PCE configuration (Pascal+)
 		if (g_nvdebug_state[res].chip_id >= NV_CHIP_ID_PASCAL) {
 			// Create file `/proc/gpu#/copy_topology`, world readable
