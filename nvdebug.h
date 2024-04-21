@@ -1084,7 +1084,7 @@ typedef union {
 		uint64_t addr:28;
 // 32:63
 		bool is_volatile:1;
-		enum INST_TARGET:2;
+		enum INST_TARGET target:2;
 		bool atomics_disabled:1;
 		uint32_t kind:8;
 		uint32_t comptag:20;
@@ -1266,17 +1266,19 @@ extern struct nvdebug_state g_nvdebug_state[NVDEBUG_MAX_DEVICES];
 int get_runlist_iter(struct nvdebug_state *g, int rl_id, struct runlist_iter *rl_iter);
 int preempt_tsg(struct nvdebug_state *g, uint32_t tsg_id);
 int preempt_runlist(struct nvdebug_state *g, uint32_t rl_id);
+int resubmit_runlist(struct nvdebug_state *g, uint32_t rl_id);
 
 // Defined in mmu.c
-void __iomem *phy2PRAMIN(struct nvdebug_state* g, uint64_t phy);
 uint64_t search_page_directory(
 	struct nvdebug_state *g,
 	page_dir_config_t pd_config,
-	uint64_t addr_to_find);
+	uint64_t addr_to_find,
+	enum INST_TARGET addr_to_find_aperture);
 uint64_t search_v1_page_directory(
 	struct nvdebug_state *g,
 	page_dir_config_t pd_config,
-	uint64_t addr_to_find);
+	uint64_t addr_to_find,
+	enum INST_TARGET addr_to_find_aperture);
 // Defined in bus.c
 int addr_to_pramin_mut(struct nvdebug_state *g, uint64_t addr, enum INST_TARGET target);
 int get_bar2_pdb(struct nvdebug_state *g, page_dir_config_t* pd);
