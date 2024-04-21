@@ -62,7 +62,7 @@ void __iomem *pd_deref(struct nvdebug_state *g, uintptr_t addr, enum PD_TARGET p
 	if (!phys)
 		return 0;
 
-	return phys_to_virt(addr);
+	return phys_to_virt(phys);
 }
 
 // Internal helper for search_page_directory().
