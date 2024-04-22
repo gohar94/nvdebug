@@ -25,6 +25,7 @@ MODULE_DESCRIPTION("A scheduling debugging module for NVIDIA GPUs");
 // runlist_procfs.c
 extern struct file_operations runlist_file_ops;
 extern struct file_operations preempt_tsg_file_ops;
+extern struct file_operations resubmit_runlist_file_ops;
 extern struct file_operations disable_channel_file_ops;
 extern struct file_operations enable_channel_file_ops;
 extern struct file_operations switch_to_tsg_file_ops;
@@ -254,6 +255,17 @@ int __init nvdebug_init(void) {
 		// Create file `/proc/gpu#/preempt_tsg`, world writable
 		if (!proc_create_data(
 				"preempt_tsg", 0222, dir, compat_ops(&preempt_tsg_file_ops),
+				(void*)device_id))
+			goto out_nomem;
+		/* On the TU104, the context scheduler (contained in the Host, aka
+		 * PFIFO, unit) has been observed to sometimes to fail to schedule TSGs
+		 * containing re-enabled channels. Resubmitting the runlist
+		 * configuration appears to remediate this condition, and so this API
+		 * is exposed to help reset GPU scheduling as necessary.
+		 */
+		// Create file `/proc/gpu#/resubmit_runlist`, world writable
+		if (!proc_create_data(
+				"resubmit_runlist", 0222, dir, compat_ops(&resubmit_runlist_file_ops),
 				(void*)device_id))
 			goto out_nomem;
 		// Create file `/proc/gpu#/disable_channel`, world writable

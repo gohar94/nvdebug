@@ -137,3 +137,22 @@ int preempt_runlist(struct nvdebug_state *g, uint32_t rl_id) {
 	nvdebug_writel(g, NV_PFIFO_RUNLIST_PREEMPT, rl_preempt.raw);
 	return 0;
 }
+
+// Read and write runlist configuration, triggering a resubmit
+int resubmit_runlist(struct nvdebug_state *g, uint32_t rl_id) {
+	if (g->chip_id < NV_CHIP_ID_TURING) {
+		eng_runlist_gf100_t rl;
+		if ((rl.raw = nvdebug_readq(g, NV_PFIFO_ENG_RUNLIST_BASE_GF100(rl_id))) == -1)
+			return -EIO;
+		rl.id = rl_id;
+		nvdebug_writeq(g, NV_PFIFO_RUNLIST_BASE_GF100, rl.raw);
+	} else if (g->chip_id < NV_CHIP_ID_AMPERE) {
+		runlist_submit_tu102_t submit;
+		if ((submit.raw = nvdebug_readq(g, NV_PFIFO_RUNLIST_SUBMIT_TU102(rl_id))) == -1)
+			return -EIO;
+		nvdebug_writeq(g, NV_PFIFO_RUNLIST_SUBMIT_TU102(rl_id), submit.raw);
+	} else {
+		return -EOPNOTSUPP;
+	}
+	return 0;
+}
