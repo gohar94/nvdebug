@@ -3,7 +3,7 @@
 
 #include "nvdebug_linux.h"
 
-#define RUNLIST_PROCFS_NAME "runlist"
+// Uncomment to expand channel status information when printing the runlist
 #define DETAILED_CHANNEL_INFO
 
 #ifdef DETAILED_CHANNEL_INFO
@@ -197,12 +197,7 @@ ssize_t resubmit_runlist_file_write(struct file *f, const char __user *buffer,
 	if (err)
 		return err;
 
-	// Verify valid runlist (in terms of absolute maximums)
-	if (g->chip_id < NV_CHIP_ID_TURING && target_runlist > MAX_RUNLISTS_GF100)
-		return -ERANGE;
-	else if (g->chip_id < NV_CHIP_ID_AMPERE && target_runlist > MAX_RUNLISTS_TU102)
-		return -ERANGE;
-
+	// resubmit_runlist() checks that target_runlist is valid
 	if ((err = resubmit_runlist(g, target_runlist)))
 		return err;
 
