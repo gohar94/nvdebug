@@ -365,6 +365,37 @@ enum CHANNEL_STATUS {
 	CHANNEL_STATUS_ON_ENG_PENDING_ACQ_CTX_RELOAD = 14,
 };
 
+/* RunList RAM (RLRAM)
+  Starting with Ampere, the PFIFO register region no longer exists, and each
+  engine has seperate runlist RAM and channel RAM. The register (BAR0) offset for
+  Runlist RAM for each engine must be pulled from the runlist_pri_base field
+  (RUNLIST Private Register BASE address) provided by PTOP.
+
+ See get_runlist_ram() in runlist.c
+
+ Support: Ampere+
+*/
+#define NV_RUNLIST_BASE_GA100 0x080
+#define NV_RUNLIST_SUBMIT_GA100 0x088
+#define NV_RUNLIST_CHANNEL_CONFIG_GA100 0x004
+
+/* Channel RAM configuration, as contained in Runlist RAM
+
+  NUM_CHANNELS_LOG2 : 1 << NUM_CHANNELS_LOG2 is the number of channel_ctrl_ga100_t
+                      entries in the described Channel RAM region.
+  BAR0_OFFSET       : BAR0_OFFSET << 4 is the register offset (off BAR0) for the
+                      Channel RAM region.
+
+  Support: Ampere+
+*/
+typedef union {
+	struct {
+		uint8_t num_channels_log2:4;
+		uint32_t bar0_offset:28;
+	}__attribute__((packed));
+	uint32_t raw;
+} runlist_channel_config_t;
+
 /* Programmable Channel Control System RAM (PCCSR)
   512-entry array of channel control and status data structures.
 
@@ -424,6 +455,50 @@ typedef union {
 	} __attribute__((packed));
 	uint64_t raw;
 } channel_ctrl_t;
+
+/* CHannel RAM (CHRAM) (PCCSR replacement on Ampere+)
+  Starting with Ampere, channel IDs are no longer unique indexes into the
+  global channel RAM region (PCCSR), but are indexes into per-runlist channel
+  RAMs.
+
+  As Channel RAM entries are now subsidiary to a runlist, they do not contain
+  duplicate information, such as the instance pointer (to "result in smaller
+  hardware" per ga100/dev_ram.ref.txt in open-gpu-doc).
+
+  The new format retains and adds to the status information available about a
+  channel, but does so via bit flags rather than an enum. Some bit flags are
+  writable to trigger behavior previously dedicated to a bit (eg. writing to
+  `ctx_reload` triggers the same behavior as writing to `force_ctx_reload` did).
+
+  When the first bit (`is_write_one_clears_bits`) is set in this structure,
+  writing a 1 to any field will clear, rather than set, it. Writing a 0 to any
+  field is a no-op.
+
+  All fields read/write, except the following are read-only: BUSY, ON_PBDMA,
+  ON_ENG, PBDMA_BUSY, ENG_BUSY.
+
+  Support: Ampere, Hopper, Ada (and newer likely)
+  See also: manuals/ampere/ga100/dev_runlist.ref.txt in NVIDIA's open-gpu-doc
+*/
+typedef union {
+	struct {
+		bool is_write_one_clears_bits:1; // new
+		bool enable:1;
+		bool next:1;
+		bool busy:1;
+		bool pbdma_faulted:1; // write to force_pbdma_faulted
+		bool eng_faulted:1; // write to force_eng_faulted
+		bool on_pbdma:1; // breakout
+		bool on_eng:1; // breakout
+		bool pending:1; // breakout
+		bool ctx_reload:1; // breakout; write to force_ctx_reload
+		bool pbdma_busy:1; // breakout
+		bool eng_busy:1; // new
+		bool acquire_fail:1; // breakout
+		 uint32_t :19;
+	} __attribute__((packed));
+	uint32_t raw;
+} channel_ctrl_ga100_t;
 
 /* Control word for runlist enable/disable.
 
@@ -1413,14 +1488,19 @@ struct runlist_iter {
 	int entries_left_in_tsg;
 	// Number of entries in runlist
 	int len;
-	// Offset to start of Channel RAM (as this is per-runlist on Ampere+)
-	uint32_t channel_ram;
+	// (Ampere+ only) Offset to the per-runlist "Runlist RAM" register region.
+	// This includes the offset for Channel RAM (per-runlist on Ampere+).
+	uint32_t runlist_pri_base;
 };
 
 #define NVDEBUG_MAX_DEVICES 8
 extern struct nvdebug_state g_nvdebug_state[NVDEBUG_MAX_DEVICES];
 
 // Defined in runlist.c
+int get_runlist_ram(
+	struct nvdebug_state *g,
+	int rl_id,
+	uint32_t *rl_ram_off /* out */);
 int get_runlist_iter(
 	struct nvdebug_state *g,
 	int rl_id,
