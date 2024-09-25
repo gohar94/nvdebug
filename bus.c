@@ -64,7 +64,7 @@ int addr_to_pramin_mut(struct nvdebug_state *g,
 			goto relocate;
 	}
 	pramin_base = ((uint64_t)window.base) << 16;
-	if (addr < pramin_base || addr > pramin_base + NV_PRAMIN_LEN)
+	if (addr < pramin_base || addr >= pramin_base + NV_PRAMIN_LEN)
 		goto relocate;
 	return addr - pramin_base; // Guaranteed to be < 1MiB, so safe for int
 relocate:
