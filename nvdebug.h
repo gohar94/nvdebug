@@ -1470,6 +1470,8 @@ struct nvdebug_state {
 	struct gk20a *g;
 	// Pointer to PCI device needed for pci_iounmap and pci_resource_start
 	struct pci_dev *pcid;
+	// Pointer to platform device needed for platform_get_resource
+	struct platform_device *platd;
 	// Pointer to generic device struct (both platform and pcie devices)
 	struct device *dev;
 };
