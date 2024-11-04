@@ -20,7 +20,7 @@ static ssize_t nvdebug_reg32_read(struct file *f, char __user *buf, size_t size,
 	if ((read = nvdebug_readl(g, (uintptr_t)pde_data(file_inode(f)))) == -1)
 		return -EOPNOTSUPP;
 	// 32 bit register will always take less than 16 characters to print
-	chars_written = scnprintf(out, 16, "%#0x\n", nvdebug_readl(g, read));
+	chars_written = scnprintf(out, 16, "%#0x\n", read);
 	if (copy_to_user(buf, out, chars_written))
 		printk(KERN_WARNING "[nvdebug] %s: Unable to copy all data for %s\n", __func__, file_dentry(f)->d_name.name);
 	*off += chars_written;
