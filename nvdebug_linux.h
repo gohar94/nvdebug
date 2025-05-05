@@ -20,6 +20,11 @@ static inline struct gk20a *get_gk20a(struct device *dev) {
 #define pde_data PDE_DATA
 #endif
 
+// iommu_map() requires an extra parameter on Linux 6.3+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6,3,0)
+#define iommu_map(a, b, c, d, e) iommu_map(a, b, c, d, e, GFP_KERNEL)
+#endif
+
 // We us the data field of the proc_dir_entry ("PDE" in this function) to store
 // our index into the g_nvdebug_state array
 static inline int seq2gpuidx(struct seq_file *s) {
