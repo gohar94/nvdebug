@@ -1620,7 +1620,7 @@ static inline const char *compute_preempt_type_to_text(enum COMPUTE_PREEMPT_TYPE
 			return "INVALID";
 	}
 }
-static inline const char *graphics_preempt_type_to_text(enum COMPUTE_PREEMPT_TYPE t) {
+static inline const char *graphics_preempt_type_to_text(enum GRAPHICS_PREEMPT_TYPE t) {
 	switch (t) {
 		case PREEMPT_WFI:
 			return "WFI";

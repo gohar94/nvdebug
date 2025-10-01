@@ -48,8 +48,6 @@ extern struct file_operations copy_topology_file_ops;
 
 struct nvdebug_state g_nvdebug_state[NVDEBUG_MAX_DEVICES];
 unsigned int g_nvdebug_devices = 0;
-// Bus types are global symbols in the kernel
-extern struct bus_type platform_bus_type;
 
 // Starting in Kernel 5.6, proc_ops is required instead of file_operations.
 // As file_operations is larger than proc_ops, we can overwrite the memory

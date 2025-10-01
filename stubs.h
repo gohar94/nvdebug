@@ -29,7 +29,6 @@ pci_match_one_device(const struct pci_device_id *id, const struct pci_dev *dev)
 // Functions from drivers/pci/search.h
 #include <linux/device.h>
 #include <linux/pci.h>
-extern struct bus_type pci_bus_type;
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5,3,0)
 static int match_pci_dev_by_id(struct device *dev, void *data)
